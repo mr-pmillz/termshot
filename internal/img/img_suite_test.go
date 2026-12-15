@@ -23,8 +23,10 @@ package img_test
 import (
 	"bytes"
 	"fmt"
+	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -68,7 +70,16 @@ func (m *LookLikeMatcher) Match(actual interface{}) (bool, error) {
 		return false, err
 	}
 
-	return bytes.Equal(out.Bytes(), reference), nil
+	// Go versions can compress identical PNG pixels differently.
+	got, err := png.Decode(&out)
+	if err != nil {
+		return false, err
+	}
+	want, err := png.Decode(bytes.NewReader(reference))
+	if err != nil {
+		return false, err
+	}
+	return reflect.DeepEqual(got, want), nil
 }
 
 func (matcher *LookLikeMatcher) FailureMessage(actual interface{}) string {

@@ -172,14 +172,11 @@ func (c *PseudoTerminal) pseudoTerminal(cmd *exec.Cmd) (*os.File, error) {
 
 	size, err := pty.GetsizeFull(os.Stdout)
 	if err != nil {
-		// Obtaining terminal size is prone to error in CI systems, e.g. in
-		// GitHub Action setup or similar, so only fail if CI is not set
-		if !testing.Testing() {
+		if isTerminal(os.Stdout) {
 			return nil, fmt.Errorf("failed to get size: %w", err)
 		}
 
-		// For CI systems, assume a reasonable default even if the terminal
-		// size cannot be obtained through ioctl
+		// Pipes and containers without a TTY have no size to inherit.
 		size = &pty.Winsize{Rows: 25, Cols: 80}
 	}
 
@@ -222,4 +219,3 @@ func isTerminal(f *os.File) bool {
 	return isatty.IsTerminal(f.Fd()) ||
 		isatty.IsCygwinTerminal(f.Fd())
 }
-

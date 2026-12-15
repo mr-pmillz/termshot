@@ -20,6 +20,34 @@ builds:
 checksum:
   name_template: 'checksums.txt'
 
+docker_digest:
+  name_template: 'digests.txt'
+
+dockers_v2:
+- images:
+  - ghcr.io/mr-pmillz/{{ .ProjectName }}
+  tags:
+  - '{{ .Tag }}'
+  - '{{ if not .Prerelease }}latest{{ end }}'
+  platforms:
+  - linux/amd64
+  - linux/arm64
+  flags:
+  - --target=release
+  extra_files:
+  - LICENSE
+  - internal/img/fonts/NotoEmoji/OFL.txt
+  - internal/img/fonts/ZedMono/LICENSE.md
+  - internal/img/twemoji/LICENSE
+  labels:
+    org.opencontainers.image.source: https://github.com/mr-pmillz/termshot
+    org.opencontainers.image.version: '{{ .Version }}'
+    org.opencontainers.image.revision: '{{ .FullCommit }}'
+    org.opencontainers.image.licenses: MIT
+  annotations:
+    org.opencontainers.image.description: Render terminal command output as a PNG screenshot
+    org.opencontainers.image.source: https://github.com/mr-pmillz/termshot
+
 snapshot:
   version_template: "{{ .Tag }}-next"
 

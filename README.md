@@ -16,6 +16,51 @@ go install github.com/mr-pmillz/termshot/cmd/termshot@latest
 
 Pre-compiled binaries for Darwin and Linux are available on the [Releases](https://github.com/mr-pmillz/termshot/releases/) page.
 
+### Docker
+
+Build from the checkout or use `ghcr.io/mr-pmillz/termshot:latest` in place of `termshot:local`.
+Releases publish Linux AMD64 and ARM64 images under the Git tag. Only stable releases update `latest`.
+
+```sh
+docker build -t termshot:local .
+mkdir -p screenshots
+
+# Run a command inside the Alpine image.
+docker run --rm --read-only --user "$(id -u):$(id -g)" -v "$PWD/screenshots:/work" \
+  termshot:local --show-cmd -f system.png -- uname -a
+
+# Pipe output from the host into termshot.
+printf '\033[32mBuild passed\033[0m\n' | docker run --rm -i --read-only \
+  --user "$(id -u):$(id -g)" -v "$PWD/screenshots:/work" \
+  termshot:local --raw-read - -f build.png
+```
+
+With `--read-only`, mount a writable directory at `/work` so termshot can save
+`out.png` or a relative filename supplied with `-f`. The examples save both PNGs
+in `./screenshots` on the host. They use your host UID and GID for write access.
+The image defaults to UID/GID 10001.
+
+To capture an existing container's logs, replace `printf` and its argument with
+`docker logs --tail 50 my-container 2>&1`. Keep `-i` and omit `-t` for piped input.
+
+### Kubernetes sidecar
+
+A container needs an explicit way to receive another container's output.
+The [one-shot Pod example](examples/kubernetes.yaml) uses a shared `emptyDir`.
+Termshot mounts the input at `/capture` read-only and the output at `/work`
+read-write, keeping the root filesystem read-only.
+The producer redirects stdout and stderr to a temporary file, then renames it
+when the command finishes. The optional termshot container waits up to 120 seconds
+for the completed file, renders it with `--raw-read`, and exits. The producer
+keeps its original exit status even if the command fails.
+
+Provide a writable PersistentVolumeClaim named `termshot-output`, replace `uname -a`
+with your command, and pin the termshot image to a published release tag or digest
+for deployments. Run `kubectl apply -f examples/kubernetes.yaml`. The PNG remains
+on the claim as `output.png` after the Pod exits. Mount it in a reader with
+group 10001 to access the file. Adjust the wait time for longer commands and
+limit input to the lines you want to capture.
+
 ## CLI Usage
 
 ### Screenshot a command
