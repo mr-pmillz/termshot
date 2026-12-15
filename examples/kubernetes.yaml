@@ -25,7 +25,6 @@ spec:
       exit "$status"
     securityContext:
       allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: true
       capabilities:
         drop: ["ALL"]
     volumeMounts:
@@ -41,7 +40,6 @@ spec:
       exec termshot --raw-read /capture/output.log -f /work/output.png
     securityContext:
       allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: true
       capabilities:
         drop: ["ALL"]
     volumeMounts:

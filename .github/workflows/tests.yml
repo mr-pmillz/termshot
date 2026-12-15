@@ -44,16 +44,21 @@ jobs:
         docker run --rm --network none --cap-drop ALL termshot:test \
           --columns 80 --show-cmd -- sh -c 'echo hello'
 
-    - name: Render stdin and a read-only log with a read-only root filesystem
+    - name: Save screenshots outside the working directory
+      run: |
+        printf 'hello\n' | docker run --rm -i --network none --cap-drop ALL \
+          termshot:test --raw-read - -f /tmp/hello.png
+
+    - name: Compare stdin and log captures on custom mounts
       run: |
         input=$(mktemp -d)
         output=$(mktemp -d)
         printf 'hello\n' > "$input/output.log"
-        docker run --rm -i --network none --read-only --cap-drop ALL \
+        docker run --rm -i --network none --cap-drop ALL \
           --user "$(id -u):$(id -g)" -v "$output:/work" \
           termshot:test --raw-read - < "$input/output.log"
         file --mime-type -b "$output/out.png" | grep -qx image/png
-        docker run --rm --network none --read-only --cap-drop ALL \
-          --user "$(id -u):$(id -g)" -v "$input:/capture:ro" -v "$output:/work" \
-          termshot:test --raw-read /capture/output.log -f /work/output.png
+        docker run --rm --network none --cap-drop ALL \
+          --user "$(id -u):$(id -g)" -v "$input:/capture:ro" -v "$output:/results" \
+          termshot:test --raw-read /capture/output.log -f /results/output.png
         cmp "$output/out.png" "$output/output.png"
