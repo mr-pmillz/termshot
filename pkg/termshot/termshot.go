@@ -53,6 +53,9 @@ type config struct {
 	highlightCommand *bool
 	highlightColor   *string
 	highlightTight   *bool
+	redactions       []string
+	redactFlags      []string
+	redactColor      string
 	quiet            bool
 	tmuxLines        *int
 	maxRows          *int
@@ -121,6 +124,11 @@ func Render(w io.Writer, r io.Reader, opts ...Option) error {
 	if cfg.highlightTight != nil {
 		scaffold.HighlightTight(*cfg.highlightTight)
 	}
+	if cfg.redactColor != "" {
+		if err := scaffold.SetRedactColor(cfg.redactColor); err != nil {
+			return err
+		}
+	}
 
 	if len(cfg.command) > 0 {
 		if err := scaffold.AddCommand(cfg.command...); err != nil {
@@ -155,6 +163,7 @@ func Render(w io.Writer, r io.Reader, opts ...Option) error {
 		return fmt.Errorf("failed to add content: %w", err)
 	}
 
+	scaffold.Redact(cfg.redactions, cfg.redactFlags)
 	if cfg.maxRows != nil && *cfg.maxRows > 0 {
 		scaffold.LimitRenderedRows(*cfg.maxRows)
 	}

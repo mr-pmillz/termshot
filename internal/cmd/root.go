@@ -110,6 +110,19 @@ window including all terminal colors and text decorations.
 		if val, _ := cmd.Flags().GetBool("highlight-tight"); val {
 			scaffold.HighlightTight(true)
 		}
+		redactions, err := cmd.Flags().GetStringArray("redact")
+		if err != nil {
+			return err
+		}
+		redactFlags, err := cmd.Flags().GetStringArray("redact-flag")
+		if err != nil {
+			return err
+		}
+		if color, _ := cmd.Flags().GetString("redact-color"); color != "" {
+			if err := scaffold.SetRedactColor(color); err != nil {
+				return err
+			}
+		}
 
 		// Initialise scaffold with a column sizing so that the
 		// content can be wrapped accordingly
@@ -264,6 +277,8 @@ window including all terminal colors and text decorations.
 			return scaffold.WriteRaw(output)
 		}
 
+		scaffold.Redact(redactions, redactFlags)
+
 		// Optional: Save image to clipboard
 		//
 		if toClipboard, err := cmd.Flags().GetBool("clipboard"); err == nil && toClipboard {
@@ -372,6 +387,13 @@ func init() {
 	rootCmd.Flags().Bool("highlight-cmd", false, "draw a box around the command line (use with --show-cmd)")
 	rootCmd.Flags().String("highlight-color", "", "override highlight box color (hex, default #FF0000)")
 	rootCmd.Flags().Bool("highlight-tight", false, "fit the highlight box tightly around the command text")
+	rootCmd.Flags().StringArray("redact", nil, "cover literal text in the screenshot (case-sensitive, repeatable)")
+	rootCmd.Flags().StringArray(
+		"redact-flag",
+		nil,
+		"cover a flag's value until the next flag or line end (e.g. --redact-flag=--token, repeatable)",
+	)
+	rootCmd.Flags().String("redact-color", "", "redaction fill and outline (red, black or hex, default #FF0000)")
 
 	// flags for output related settings
 	rootCmd.Flags().StringP("filename", "f", "out.png", "filename of the screenshot")

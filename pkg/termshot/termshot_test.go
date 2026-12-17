@@ -22,6 +22,7 @@ package termshot_test
 
 import (
 	"bytes"
+	"image/color"
 	"image/png"
 	"os"
 	"strings"
@@ -449,6 +450,95 @@ var _ = Describe("Termshot Library", func() {
 			img, err := png.Decode(&buf)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(img.Bounds().Dx()).To(BeNumerically(">", 0))
+		})
+	})
+
+	Context("Redaction", func() {
+		It("redacts flag values in the command and output with literal redactions", func() {
+			render := func(opts ...termshot.Option) []byte {
+				var buf bytes.Buffer
+				output := "session --key hide this --port 443\nuser -p second\npublic\n"
+				base := []termshot.Option{
+					termshot.WithCommand(
+						"tool",
+						"-p",
+						"two --private words",
+						"--keep",
+						"ok",
+						"--key=abc",
+					),
+					termshot.WithShadow(false),
+					termshot.WithColumns(23),
+					termshot.WithHighlightCommand(true),
+					termshot.WithRedactColor("black"),
+					termshot.WithRedact("session"),
+				}
+				err := termshot.Render(&buf, strings.NewReader(output), append(base, opts...)...)
+				Expect(err).NotTo(HaveOccurred())
+				return buf.Bytes()
+			}
+
+			want := render(termshot.WithRedact(
+				"two --private words",
+				"abc",
+				"hide this",
+				"second",
+			))
+			Expect(render(termshot.WithRedactFlag("-p", "--key"))).To(Equal(want))
+			Expect(render(termshot.WithRedactFlag("-p"), termshot.WithRedactFlag("--key"))).To(Equal(want))
+		})
+
+		It("hides the command and styled output without changing the red command outline", func() {
+			render := func(user, output, boxColor string) []byte {
+				var buf bytes.Buffer
+				err := termshot.Render(
+					&buf,
+					strings.NewReader(output),
+					termshot.WithCommand("show", user),
+					termshot.WithLightMode(),
+					termshot.WithShadow(false),
+					termshot.WithDecorations(false),
+					termshot.WithHighlightCommand(true),
+					termshot.WithHighlightTight(true),
+					termshot.WithRedact(user),
+					termshot.WithRedact("east", "west"),
+					termshot.WithRedactColor(boxColor),
+				)
+				Expect(err).NotTo(HaveOccurred())
+				return buf.Bytes()
+			}
+
+			// Different hidden glyphs and ANSI styles must leave identical pixels.
+			got := render("alice", "area=\x1b[4;44meast\x1b[0m", "black")
+			Expect(got).To(Equal(render("blake", "area=west", "#000000")))
+
+			img, err := png.Decode(bytes.NewReader(got))
+			Expect(err).NotTo(HaveOccurred())
+			var outline, fill bool
+			for y := range img.Bounds().Dy() {
+				for x := range img.Bounds().Dx() {
+					switch color.RGBAModel.Convert(img.At(x, y)) {
+					case color.RGBA{R: 255, A: 255}:
+						outline = true
+					case color.RGBA{A: 255}:
+						fill = true
+					}
+				}
+			}
+			Expect(outline).To(BeTrue())
+			Expect(fill).To(BeTrue())
+		})
+
+		It("rejects transparent redactions before writing the PNG", func() {
+			var buf bytes.Buffer
+			err := termshot.Render(
+				&buf,
+				strings.NewReader("hidden"),
+				termshot.WithRedact("hidden"),
+				termshot.WithRedactColor("#FF000000"),
+			)
+			Expect(err).To(HaveOccurred())
+			Expect(buf.Len()).To(BeZero())
 		})
 	})
 

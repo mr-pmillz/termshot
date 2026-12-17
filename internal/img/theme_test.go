@@ -64,6 +64,9 @@ var _ = Describe("Theme and color parsing", func() {
 		It("should reject invalid hex characters", func() {
 			_, err := ParseHexColor("#GGHHII")
 			Expect(err).To(HaveOccurred())
+
+			_, err = ParseHexColor("#12345z")
+			Expect(err).To(HaveOccurred())
 		})
 	})
 })

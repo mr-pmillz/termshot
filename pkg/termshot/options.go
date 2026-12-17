@@ -133,6 +133,27 @@ func WithHighlightTight(enabled bool) Option {
 	return func(c *config) { c.highlightTight = &enabled }
 }
 
+// WithRedact covers every case-sensitive, literal match in the displayed
+// command and output with a solid box. Repeated options add more values.
+// Only the rendered image is affected. Captured and forwarded bytes stay intact.
+func WithRedact(values ...string) Option {
+	return func(c *config) { c.redactions = append(c.redactions, values...) }
+}
+
+// WithRedactFlag hides values after exact flag names such as "--token" or "-p"
+// in the displayed command and output. Each match ends at the next flag or
+// newline. Both "--token value" and "--token=value" keep the flag visible.
+// Repeated options add more flags. Only the rendered image is affected.
+func WithRedactFlag(flags ...string) Option {
+	return func(c *config) { c.redactFlags = append(c.redactFlags, flags...) }
+}
+
+// WithRedactColor sets the redaction fill and outline to "red" (default),
+// "black" or an opaque hex color such as "#234567".
+func WithRedactColor(value string) Option {
+	return func(c *config) { c.redactColor = value }
+}
+
 // WithQuiet suppresses informational messages (such as the column count)
 // that are normally written to stderr during rendering.
 func WithQuiet() Option {

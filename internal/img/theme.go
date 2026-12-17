@@ -21,6 +21,7 @@
 package img
 
 import (
+	"encoding/hex"
 	"fmt"
 	"image/color"
 	"strings"
@@ -54,28 +55,19 @@ var LightTheme = Theme{
 
 // ParseHexColor converts a CSS-style hex color string (#RRGGBB or #RRGGBBAA)
 // to a color.RGBA value.
-func ParseHexColor(hex string) (color.RGBA, error) {
-	hex = strings.TrimPrefix(hex, "#")
-
-	var r, g, b, a uint8
-	a = 0xFF
-
-	switch len(hex) {
-	case 6:
-		_, err := fmt.Sscanf(hex, "%02x%02x%02x", &r, &g, &b)
-		if err != nil {
-			return color.RGBA{}, fmt.Errorf("invalid hex color %q: %w", "#"+hex, err)
-		}
-
-	case 8:
-		_, err := fmt.Sscanf(hex, "%02x%02x%02x%02x", &r, &g, &b, &a)
-		if err != nil {
-			return color.RGBA{}, fmt.Errorf("invalid hex color %q: %w", "#"+hex, err)
-		}
-
-	default:
-		return color.RGBA{}, fmt.Errorf("invalid hex color %q: must be 6 or 8 hex digits", "#"+hex)
+func ParseHexColor(value string) (color.RGBA, error) {
+	digits := strings.TrimPrefix(value, "#")
+	if len(digits) != 6 && len(digits) != 8 {
+		return color.RGBA{}, fmt.Errorf("invalid hex color %q: must be 6 or 8 hex digits", "#"+digits)
 	}
 
-	return color.RGBA{R: r, G: g, B: b, A: a}, nil
+	channels, err := hex.DecodeString(digits)
+	if err != nil {
+		return color.RGBA{}, fmt.Errorf("invalid hex color %q: %w", "#"+digits, err)
+	}
+	c := color.RGBA{R: channels[0], G: channels[1], B: channels[2], A: 255}
+	if len(channels) == 4 {
+		c.A = channels[3]
+	}
+	return c, nil
 }

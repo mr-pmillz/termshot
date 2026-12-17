@@ -29,6 +29,7 @@ import (
 	"math"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/esimov/stackblur-go"
 	"github.com/fogleman/gg"
@@ -104,6 +105,10 @@ type Scaffold struct {
 	highlightColor   string
 	highlightTight   bool
 	commandRanges    []contentRange
+	groupedArgEnds   map[int]int
+
+	redacted    []bool
+	redactColor color.RGBA
 }
 
 func NewImageCreator() Scaffold {
@@ -135,7 +140,8 @@ func NewImageCreator() Scaffold {
 		boldItalic:    font.Hack.BoldItalic(fontFaceOptions),
 		emojiFallback: newEmojiFallback(f*defaultFontSize, defaultFontDPI),
 
-		tabSpaces: 2,
+		tabSpaces:   2,
+		redactColor: color.RGBA{R: 255, A: 255},
 	}
 }
 
@@ -231,10 +237,11 @@ func (s *Scaffold) GetFixedColumns() int {
 
 func (s *Scaffold) AddCommand(args ...string) error {
 	before := len(s.content)
+	command := strings.Join(args, " ")
 	err := s.AddContent(strings.NewReader(
 		bunt.Sprintf("Lime{%s} DimGray{%s}\n",
 			commandIndicator,
-			strings.Join(args, " "),
+			command,
 		),
 	))
 	if err != nil {
@@ -245,6 +252,22 @@ func (s *Scaffold) AddCommand(args ...string) error {
 		start: before,
 		end:   len(s.content),
 	})
+
+	// The shell removes quotes from argv. Preserve multiword arguments for
+	// flag matching when the parsed prompt still has the original offsets.
+	start := before + utf8.RuneCountInString(commandIndicator) + 1
+	if len(args) > 1 && start+utf8.RuneCountInString(command)+1 == len(s.content) {
+		for _, arg := range args {
+			end := start + utf8.RuneCountInString(arg)
+			if strings.ContainsAny(arg, " \t") {
+				if s.groupedArgEnds == nil {
+					s.groupedArgEnds = make(map[int]int)
+				}
+				s.groupedArgEnds[start] = end
+			}
+			start = end + 1
+		}
+	}
 
 	return nil
 }
@@ -365,7 +388,35 @@ func (s *Scaffold) image() (image.Image, error) {
 	for rowIndex, row := range layout.Rows {
 		x := xBase
 		y := yBase + float64(rowIndex)*h
-		for _, segment := range row.Segments {
+		for i := 0; i < len(row.Segments); {
+			segment := row.Segments[i]
+			i++
+
+			// Never paint matched glyphs, including backgrounds, underlines and emoji.
+			// Join adjacent cells so each run has one solid outline per row.
+			if s.isRedacted(segment) {
+				cols := segment.Width
+				for i < len(row.Segments) && s.isRedacted(row.Segments[i]) {
+					cols += row.Segments[i].Width
+					i++
+				}
+				if cols > 0 {
+					boxWidth := w * float64(cols)
+					dc.SetColor(s.redactColor)
+					dc.SetLineWidth(f(1))
+					dc.DrawRectangle(
+						x+f(0.5),
+						y+f(6),
+						boxWidth-f(1),
+						h-f(8),
+					)
+					dc.FillPreserve()
+					dc.Stroke()
+					x += boxWidth
+				}
+				continue
+			}
+
 			if segment.Kind == segmentTab {
 				x += w * float64(segment.Width)
 				continue

@@ -170,6 +170,59 @@ Use `--highlight-color` to override the box color:
 termshot -c --highlight-cmd --highlight-color="#FFA500" -- nuclei -t cves/ -u target
 ```
 
+### Redact text in a screenshot
+
+Use `--redact-flag` to hide a value without repeating it in termshot's options.
+Include the exact flag name with its dashes. The flag stays visible, along with
+the `=` in an assignment. Termshot covers the words that follow up to the next
+flag or the end of the input line. Wrapping the line in the image keeps the
+entire value covered.
+
+```sh
+# Hide the token while leaving --env staging visible
+termshot -c --highlight-cmd --redact-flag=--token \
+  -- deploy --token "$TOKEN" --env staging
+
+# Hide both -p and --key values in previously captured output
+termshot --raw-read session.log --redact-flag=-p --redact-flag=--key \
+  --redact-color black --light -f session.png
+```
+
+See [a redacted token before another flag](.doc/example-redact-flag.png)
+and [two redactions including a final assignment](.doc/example-redact-flag-last.png).
+
+Flag matching applies to the displayed command and each line of captured
+output. If a value starts with a dash and could look like a flag, use
+`--token="$TOKEN"` when the command supports it. A copy of the value printed
+elsewhere without the flag stays visible.
+
+Use `--redact` once per word, phrase, or substring. Termshot covers every
+case-sensitive, literal match in the output and the displayed command. Matches
+can span ANSI color changes and lines wrapped by termshot. You can combine
+`--redact` and `--redact-flag`.
+
+```sh
+# Hide the username and a two-word project name
+printf 'Account  dev-team@example.org\nProject  Atlas North\n' |
+  termshot --raw-read - --redact dev-team --redact 'Atlas North' -f account.png
+
+# Keep the red command outline and cover the username in black on both lines
+termshot --light -c --highlight-cmd --redact dev-team --redact-color black \
+  -f login.png -- echo dev-team@example.org
+```
+
+The box fill and outline default to red. Use `--redact-color black` or an
+opaque hex color such as `--redact-color '#234567'` to change both independently
+of `--highlight-color`.
+
+See examples with [multiple redactions](.doc/example-redact.png),
+[a highlighted command](.doc/example-redact-command.png), and
+[black boxes on a light background](.doc/example-redact-black.png).
+
+**Redaction applies only to the image.** Terminal output, `--raw-write`, and
+recorded bytes retain the original text. Values passed on the command line
+may also appear in shell history and process listings.
+
 ## CLI Flags
 
 ### Appearance
@@ -195,6 +248,9 @@ termshot -c --highlight-cmd --highlight-color="#FFA500" -- nuclei -t cves/ -u ta
 | `--highlight-cmd` | | `false` | Draw a box around the command (use with `-c`) |
 | `--highlight-tight` | | `false` | Fit the highlight box tightly around the command text |
 | `--highlight-color` | | `#FF0000` | Override highlight box color |
+| `--redact` | | | Cover all literal matches in the image. Repeat for each value. |
+| `--redact-flag` | | | Cover a flag's value up to the next flag or line end. Repeat for each flag. |
+| `--redact-color` | | `#FF0000` | Redaction fill and outline (`red`, `black`, or opaque hex) |
 
 ### Output
 
@@ -426,6 +482,21 @@ termshot.Render(f, nil,
 )
 ```
 
+### Redact flag values from Go
+
+Pass one or more flag names to `WithRedactFlag`. It works with `Render`,
+`RenderCommand`, `NewRecorder`, and `StartCapture`.
+
+```go
+err := termshot.Render(w, output,
+    termshot.WithCommand("deploy", "--token", token, "--env", "staging"),
+    termshot.WithRedactFlag("--token", "-p"),
+    termshot.WithRedactColor("black"),
+    termshot.WithHighlightCommand(true),
+    termshot.WithLightMode(),
+)
+```
+
 ### Library options
 
 | Option | Description |
@@ -442,6 +513,9 @@ termshot.Render(f, nil,
 | `WithHighlightCommand(bool)` | Draw a colored box around the command |
 | `WithHighlightTight(bool)` | Fit the highlight box tightly around the command text |
 | `WithHighlightColor(hex)` | Override highlight box color (default: `#FF0000`) |
+| `WithRedact(values...)` | Cover every case-sensitive, literal match in the command and output |
+| `WithRedactFlag(flags...)` | Hide values after the named flags up to the next flag or line end |
+| `WithRedactColor(color)` | Set redaction fill and outline to `red` (default), `black`, or opaque hex |
 | `WithLightMode()` | Light color theme |
 | `WithBackgroundColor(hex)` | Override background color |
 | `WithForegroundColor(hex)` | Override text color |

@@ -323,4 +323,7 @@ func (s *Scaffold) LimitRenderedRows(maxRows int) {
 
 	s.content = newContent
 	s.commandRanges = trimCommandRanges(s.commandRanges, keepSourceEnd)
+	if len(s.redacted) > keepSourceEnd {
+		s.redacted = s.redacted[:keepSourceEnd]
+	}
 }
